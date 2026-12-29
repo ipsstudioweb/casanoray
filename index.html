@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Casa Noray</title>
+<meta name="claude:search" content="Web de práctica de un restaurante inventado junto al puerto, con carta, fotos, horario y contacto. Se reserva mesa eligiendo personas, día y hora, y un panel para el restaurante muestra las reservas, la ocupación y las visitas de cada mes. Fotos nocturnas, granate y amarillo lima.">
+<meta name="description" content="Casa Noray, restaurante inventado junto al puerto. Mira la carta y reserva mesa sin llamar.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+
+<!-- ==================== LA WEB (lo que ve el cliente) ==================== -->
+<div id="web">
+
+  <header class="portada" id="inicio">
+    <img src="img/brindis.jpg" alt="Amigos brindando con vino blanco en una mesa del restaurante" width="1280" height="853">
+    <nav aria-label="Principal">
+      <a class="marca" href="#inicio">Casa Noray</a>
+      <a href="#carta">Carta</a>
+      <a href="#local">El local</a>
+      <a href="#contacto">Contacto</a>
+      <a class="boton" href="#reservar">Reservar</a>
+    </nav>
+    <div class="titular">
+      <h1>Casa Noray</h1>
+      <p>Platos para compartir, pescado del día y brasa, a pie de muelle.</p>
+      <p class="acciones">
+        <a class="boton" href="#reservar">Reservar mesa</a>
+        <a class="boton claro" href="#carta">Ver la carta</a>
+      </p>
+      <p id="abierto"></p>
+    </div>
+  </header>
+
+  <main>
+    <section class="banda rosa" id="reservar">
+      <div class="reserva">
+        <div class="intro">
+          <h2>Reserva tu mesa</h2>
+          <p>Elige día y hora y queda confirmada al momento, sin llamar. La mesa es tuya durante hora y media.</p>
+          <p>¿Sois más de 8? Llámanos al <a href="tel:000555123">000 555 123</a> y os preparamos la mesa larga.</p>
+          <details>
+            <summary>Ya tengo una reserva</summary>
+            <form id="buscar">
+              <label>Código <input id="b-codigo" required maxlength="6" autocomplete="off"></label>
+              <label>Teléfono <input id="b-telefono" type="tel" required></label>
+              <button class="boton">Buscar</button>
+            </form>
+            <div id="encontrada" role="status"></div>
+          </details>
+        </div>
+
+        <form id="formulario">
+          <label>Personas <select id="personas"></select></label>
+          <label>Día <input id="fecha" type="date" required></label>
+          <div class="dias" id="dias" role="group" aria-label="Próximos días"></div>
+          <div id="horas" role="group" aria-label="Horas disponibles"></div>
+          <div class="datos">
+            <label>Nombre <input id="nombre" required maxlength="60" autocomplete="name"></label>
+            <label>Teléfono <input id="telefono" type="tel" required pattern="[0-9 +]{9,16}" title="Al menos 9 cifras" autocomplete="tel"></label>
+            <label class="ancho">Alergias, tronas o lo que debamos saber <input id="notas" maxlength="140"></label>
+          </div>
+          <label class="check"><input id="acepto" type="checkbox" required> <span>Acepto que usen estos datos para gestionar mi reserva.</span></label>
+          <p class="error" id="error" role="alert"></p>
+          <button class="boton grande" id="enviar">Elige una hora</button>
+          <p class="nota">Web de práctica: usa datos inventados. No reserva en ningún sitio real.</p>
+        </form>
+
+        <div id="confirmada" tabindex="-1" hidden></div>
+      </div>
+    </section>
+
+    <section class="banda" id="carta">
+      <h2>La carta</h2>
+      <p>Si tienes alguna alergia, dínoslo al reservar o al sentarte.</p>
+      <div class="carta" id="platos"></div>
+      <div class="tira">
+        <figure><img src="img/bollos.jpg" alt="Bollo recién horneado sobre una rejilla" loading="lazy"><figcaption>Bollo relleno de queso crema</figcaption></figure>
+        <figure><img src="img/fresas.jpg" alt="Plato rosa con fresas sobre una mesa turquesa" loading="lazy"><figcaption>Fresas, en temporada</figcaption></figure>
+        <figure><img src="img/cafe.jpg" alt="Taza de café solo vista desde arriba" loading="lazy"><figcaption>Café de especialidad</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="local" id="local">
+      <img src="img/puerto.jpg" alt="Luces del puerto reflejadas en el agua por la noche" loading="lazy">
+      <div>
+        <h2>A diez pasos del agua</h2>
+        <p>Un noray es el poste donde se amarran los barcos. El nuestro sigue en la puerta. Dentro hay treinta sillas, madera vieja y una brasa; fuera, unas pocas mesas mirando al muelle.</p>
+        <img src="img/sala.jpg" alt="Interior del local, con mesas de madera y lámparas cálidas" loading="lazy">
+      </div>
+    </section>
+
+    <section class="banda grupos">
+      <img src="img/mesa.jpg" alt="Mesa larga llena de platos para compartir" loading="lazy">
+      <div>
+        <h2>Cumpleaños, cenas de empresa y mesas largas</h2>
+        <p>De 9 a 30 personas, con menú cerrado para compartir y opciones vegetarianas y sin gluten.</p>
+        <p class="precio">32 € <span>por persona, bebida aparte</span></p>
+        <a class="boton" href="tel:000555123">Llamar al 000 555 123</a>
+      </div>
+    </section>
+
+    <section class="banda preguntas">
+      <h2>Antes de venir</h2>
+      <div>
+        <details open><summary>¿Hasta cuándo puedo cancelar?</summary><p>Hasta la misma hora de la reserva, con tu código y tu teléfono. Si nos avisas antes, otra persona aprovecha la mesa.</p></details>
+        <details><summary>¿Y si llego tarde?</summary><p>Guardamos la mesa 15 minutos. Si vas justo, llámanos.</p></details>
+        <details><summary>¿Se puede ir con perro?</summary><p>En la terraza, sí. Apúntalo en la reserva para sentarte fuera.</p></details>
+        <details><summary>¿Es accesible en silla de ruedas?</summary><p>Sí: la entrada no tiene escalones y el baño está adaptado.</p></details>
+      </div>
+    </section>
+
+    <section class="banda granate" id="contacto">
+      <h2>Contacto y horario</h2>
+      <div class="contacto">
+        <dl>
+          <dt>Teléfono</dt><dd><a href="tel:000555123">000 555 123</a></dd>
+          <dt>Correo</dt><dd><a href="mailto:hola@casanoray.example">hola@casanoray.example</a></dd>
+          <dt>Dirección</dt><dd>Muelle de Levante, 14</dd>
+          <dt>Cómo llegar</dt><dd>Aparcamiento del puerto a 3 minutos andando</dd>
+        </dl>
+        <table id="horario"><caption>Horas para sentarse</caption><tbody></tbody></table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="banda">
+    <div class="pie">
+      <p class="marca">Casa Noray</p>
+      <p><a href="#carta">Carta</a><a href="#reservar">Reservas</a><a href="#local">El local</a><a href="#contacto">Contacto</a></p>
+      <p><a href="#panel">Acceso del restaurante</a></p>
+    </div>
+    <details><summary>Privacidad (texto de ejemplo)</summary><p>Tu nombre, teléfono y notas se usan solo para gestionar la reserva. En esta versión se quedan guardados en tu navegador y no se envían a nadie. Una web real necesita aquí quién es el responsable, cuánto tiempo guarda los datos y cómo pedir que se borren.</p></details>
+    <p class="nota">Restaurante inventado. El nombre, los precios, la dirección y el teléfono son de ejemplo.</p>
+  </footer>
+</div>
+
+<!-- ==================== EL PANEL (lo que ve el restaurante) ==================== -->
+<div id="panel" hidden>
+  <header class="barra">
+    <a class="marca" href="#inicio">Casa Noray</a>
+    <a class="boton claro" href="#inicio">Volver a la web</a>
+  </header>
+
+  <main class="tablero">
+    <p class="aviso">Versión de práctica: el panel está abierto y las reservas son de ejemplo. La contraseña llega con la base de datos.</p>
+
+    <div class="dia">
+      <button id="p-antes" aria-label="Día anterior">←</button>
+      <div><h1 id="p-titulo"></h1><input id="p-fecha" type="date" aria-label="Elegir día"></div>
+      <button id="p-despues" aria-label="Día siguiente">→</button>
+    </div>
+    <p class="cifras" id="p-cifras"></p>
+    <p class="mensaje" id="p-mensaje" role="status"></p>
+
+    <div class="columnas">
+      <section>
+        <h2>Reservas</h2>
+        <input id="p-buscar" type="search" placeholder="Buscar por nombre, teléfono o código" aria-label="Buscar reserva">
+        <div id="p-lista"></div>
+        <details class="nueva">
+          <summary>Apuntar una reserva por teléfono</summary>
+          <form id="p-nueva">
+            <label>Hora <select id="n-hora"></select></label>
+            <label>Personas <input id="n-personas" type="number" min="1" max="30" value="2" required></label>
+            <label>Nombre <input id="n-nombre" required maxlength="60"></label>
+            <label>Teléfono <input id="n-telefono" type="tel" required></label>
+            <label class="ancho">Notas <input id="n-notas" maxlength="140"></label>
+            <button class="boton">Guardar reserva</button>
+          </form>
+        </details>
+      </section>
+
+      <section>
+        <h2>Ocupación</h2>
+        <p>Personas sentadas a cada hora. Cierra una hora para que no se pueda reservar por la web.</p>
+        <div id="p-ocupacion"></div>
+      </section>
+    </div>
+
+    <section class="trafico">
+      <h2>Visitas a la web</h2>
+      <p id="v-resumen"></p>
+      <div id="v-barras"></div>
+      <p class="nota" id="v-nota"></p>
+    </section>
+
+    <button class="enlace" id="p-reiniciar">Borrar todo y volver a los datos de ejemplo</button>
+  </main>
+</div>
+
+<!-- El orden importa: cada archivo usa cosas del anterior. -->
+<script src="config.js"></script>
+<script src="reservas.js"></script>
+<script src="web.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>
