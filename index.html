@@ -7,7 +7,7 @@
 <meta name="description" content="Casa Noray, restaurante inventado junto al puerto. Mira la carta y reserva mesa sin llamar.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="estilos.css">
+<link rel="stylesheet" href="estilos.css?v=4">
 </head>
 <body>
 
@@ -199,11 +199,13 @@
   </main>
 </div>
 
-<!-- El orden importa: cada archivo usa cosas del anterior. -->
+<!-- El orden importa: cada archivo usa cosas del anterior.
+     El ?v=4 obliga al navegador a bajar los archivos nuevos en vez de usar los
+     que tenía guardados. Al cambiar algo, sube el número en todos (también arriba, en estilos.css). -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
-<script src="config.js"></script>
-<script src="reservas.js"></script>
-<script src="web.js"></script>
-<script src="panel.js"></script>
+<script src="config.js?v=4"></script>
+<script src="reservas.js?v=4"></script>
+<script src="web.js?v=4"></script>
+<script src="panel.js?v=4"></script>
 </body>
 </html>
