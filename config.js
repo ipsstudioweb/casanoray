@@ -7,7 +7,7 @@ const CONFIG = {
   // Contador de visitas. Crea una cuenta en goatcounter.com y escribe
   // aquí tu código. Ejemplo: si tu panel es noray.goatcounter.com,
   // pon "noray". Vacío = no cuenta nada y el panel enseña un ejemplo.
-  goatcounter: "",
+  goatcounter: "ipsstudioweb",
 
   // Aforo: personas sentadas a la vez en todo el local.
   aforo: 30,
