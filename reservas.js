@@ -28,6 +28,10 @@ const aHora = m => `${dos(Math.floor(m / 60))}:${dos(m % 60)}`;
 const enBonito = (t, op = { weekday: "long", day: "numeric", month: "long" }) =>
   aFecha(t).toLocaleDateString("es-ES", op);
 
+// Deja un teléfono solo en cifras y sin el prefijo de España, para que
+// "600 000 000", "600000000" y "+34 600 000 000" cuenten como el mismo.
+const soloCifras = t => t.replace(/\D/g, "").replace(/^(00)?34(?=\d{9}$)/, "");
+
 // Convierte texto escrito por la gente en texto seguro para la página.
 // Sin esto, alguien podría escribir código en el campo "nombre".
 const seguro = t => String(t ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -119,6 +123,11 @@ const Reservas = {
       if (datos.fecha > sumarDias(hoy(), CONFIG.diasMaximo)) throw new Error("Aún no aceptamos reservas para ese día.");
       if (yaPaso(datos.fecha, datos.hora)) throw new Error("Esa hora ya no se puede reservar por la web.");
       if (estaBloqueada(datos.fecha, datos.hora)) throw new Error("Esa hora acaba de cerrarse. Elige otra.");
+      // Una reserva por teléfono y día, para que nadie llene el local él solo.
+      // Las canceladas no cuentan. El restaurante sí puede apuntar más desde el panel.
+      const repetida = leer().reservas.some(r => r.fecha === datos.fecha && r.estado !== "cancelada"
+        && soloCifras(r.telefono) === soloCifras(datos.telefono));
+      if (repetida) throw new Error("Ya hay una reserva con ese teléfono para ese día. Cancélala antes de hacer otra, o llámanos.");
     }
     if (libres(datos.fecha, datos.hora) < personas)
       throw new Error(`No queda sitio para ${personas} a las ${datos.hora}. Elige otra hora.`);
@@ -140,9 +149,8 @@ const Reservas = {
 
   // Para cancelar piden código Y teléfono: así nadie cancela la de otro probando códigos.
   async buscar(codigo, telefono) {
-    const limpio = t => t.replace(/\D/g, "");
     return leer().reservas.find(r =>
-      r.codigo === codigo.trim().toUpperCase() && limpio(r.telefono) === limpio(telefono));
+      r.codigo === codigo.trim().toUpperCase() && soloCifras(r.telefono) === soloCifras(telefono));
   },
 
   async cambiarEstado(codigo, estado) {
