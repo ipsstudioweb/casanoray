@@ -157,6 +157,13 @@ footer .nota { color: #e9bfce; }
 .ficha button:hover { background: var(--rosa); }
 .ficha.fuera .quien, .ficha.fuera time, .ficha.fuera .cuantos { text-decoration: line-through; color: var(--suave); }
 .ficha.sentada time { color: #a01855; }
+.ficha .si { background: var(--granate); border-color: var(--granate); color: #fff; font-weight: 600; }
+.ficha .si:hover { background: var(--granate-hondo); }
+#p-pendientes:not(:empty) { margin-top: 20px; padding: 18px; border-radius: 16px; background: var(--rosa); }
+#p-pendientes .ficha:last-child { border: 0; }
+#p-pendientes p { margin: 0; }
+.mensaje a { color: var(--lima); margin-left: 12px; display: inline-flex; align-items: center; min-height: 44px; }
+#encontrada .boton { margin: 0 8px 8px 0; }
 .nueva { margin-top: 20px; padding: 6px 18px; border-radius: 14px; background: var(--rosa); }
 .nueva form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-bottom: 14px; }
 .fila { display: grid; grid-template-columns: 50px 1fr 56px 74px; gap: 10px; align-items: center; font-variant-numeric: tabular-nums; }

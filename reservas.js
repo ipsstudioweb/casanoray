@@ -41,6 +41,23 @@ function horasDe(turno) {
   return lista;
 }
 
+// ---------- WhatsApp ----------
+// La web no envía nada: solo abre WhatsApp con el mensaje escrito y la persona
+// decide si lo manda. Es gratis y no necesita permisos.
+
+const enlaceWhatsApp = (numero, texto) => {
+  let n = numero.replace(/\D/g, "").replace(/^00/, "");
+  if (n.length === 9) n = "34" + n; // sin prefijo, suponemos España
+  return `https://wa.me/${n}?text=${encodeURIComponent(texto)}`;
+};
+
+const gente = n => `${n} ${n === 1 ? "persona" : "personas"}`;
+const resumen = r => `${gente(r.personas)}, ${enBonito(r.fecha)} a las ${r.hora}`;
+const horaDe = momento => new Date(momento).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+
+// Una reserva pendiente ocupa sitio solo hasta su hora límite.
+const caducada = r => r.estado === "pendiente" && new Date(r.vence) <= new Date();
+
 // ---------- Conexión ----------
 
 const bd = window.supabase?.createClient(CONFIG.supabase.url, CONFIG.supabase.clave);
@@ -94,6 +111,12 @@ const Reservas = {
   async delDia(fecha) {
     const lista = await pedir(b => b.from("reservas").select("*").eq("fecha", fecha).order("hora").order("creada"));
     return lista.map(r => ({ ...r, hora: r.hora.slice(0, 5) })); // "21:00:00" -> "21:00"
+  },
+
+  // Todas las que esperan respuesta, sean del día que sean.
+  async porConfirmar() {
+    const lista = await pedir(b => b.from("reservas").select("*").eq("estado", "pendiente").gte("fecha", hoy()).order("creada"));
+    return lista.map(r => ({ ...r, hora: r.hora.slice(0, 5) }));
   },
 
   async bloqueosDe(fecha) {

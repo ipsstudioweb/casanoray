@@ -120,23 +120,62 @@ $("formulario").addEventListener("submit", async e => {
       fecha: $("fecha").value, hora: horaElegida, personas: $("personas").value,
       nombre: $("nombre").value, telefono: $("telefono").value, notas: $("notas").value,
     });
-    $("confirmada").innerHTML = `
-      <h2>Mesa reservada</h2>
-      <p>${seguro(r.nombre)}, os esperamos el ${enBonito(r.fecha)} a las ${r.hora}. Sois ${r.personas}.</p>
-      <p>Tu código, por si tienes que cancelar:</p><p class="codigo">${r.codigo}</p>
-      <button class="boton" id="otra">Hacer otra reserva</button>`;
+    pintarSolicitud(r);
+    seguir(r, $("telefono").value);
     $("formulario").reset();
     olvidarBorrador();
     horaElegida = "";
     $("formulario").hidden = true;
     $("confirmada").hidden = false;
     $("confirmada").focus();
-    $("otra").onclick = () => { $("confirmada").hidden = true; $("formulario").hidden = false; primerDia(); };
   } catch (error) {
     $("error").textContent = error.message;
     pintarHoras();
   }
 });
+
+// ---------- Después de pedir mesa: confirmar por WhatsApp ----------
+
+const mensajeCliente = r => `Hola, soy ${r.nombre}. Quiero confirmar mi mesa en Casa Noray: ${resumen(r)}. Código ${r.codigo}.`;
+const botonWhatsApp = r => `<a class="boton" target="_blank" rel="noopener" href="${seguro(enlaceWhatsApp(CONFIG.whatsapp, mensajeCliente(r)))}">Confirmar por WhatsApp</a>`;
+
+function pintarSolicitud(r) {
+  const textos = {
+    pendiente: ["Falta un paso", `${seguro(r.nombre)}, te guardamos la mesa hasta las ${horaDe(r.vence)}. Envíanos el WhatsApp ya escrito desde el teléfono de la reserva y te contestamos.`],
+    confirmada: ["Mesa confirmada", `${seguro(r.nombre)}, os esperamos.`],
+    cancelada: ["Reserva cancelada", "Esta reserva ya no está activa."],
+    caducada: ["Se ha pasado el tiempo", "Ya no te guardamos la mesa. Si nos has escrito, espera nuestra respuesta. Si no, vuelve a pedirla."],
+  };
+  const [titulo, texto] = textos[r.estado || "pendiente"] || textos.confirmada;
+  $("confirmada").innerHTML = `
+    <h2>${titulo}</h2><p>${texto}</p><p>${resumen(r)}.</p>
+    ${(r.estado || "pendiente") === "pendiente" ? botonWhatsApp(r) : ""}
+    <p>Tu código, para consultarla o cancelarla:</p><p class="codigo">${r.codigo}</p>
+    <button class="boton claro" id="otra">Hacer otra reserva</button>`;
+  $("otra").onclick = () => {
+    clearInterval(espera);
+    $("confirmada").hidden = true;
+    $("formulario").hidden = false;
+    primerDia();
+  };
+}
+
+// Mientras la pantalla siga abierta, pregunta cada 15 segundos si ya han contestado.
+let espera;
+function seguir(reserva, telefono) {
+  let estado = "pendiente";
+  clearInterval(espera);
+  espera = setInterval(async () => {
+    if (document.hidden) return;
+    try {
+      const r = await Reservas.buscar(reserva.codigo, telefono);
+      if (!r || r.estado === estado) return;
+      estado = r.estado;
+      pintarSolicitud(r);
+      if (estado !== "caducada") clearInterval(espera); // caducada aún se puede confirmar
+    } catch { /* sin conexión: ya lo intentará en la siguiente */ }
+  }, 15000);
+}
 
 // ---------- Buscar y cancelar una reserva ----------
 
@@ -147,7 +186,8 @@ $("buscar").addEventListener("submit", async e => {
   let r;
   try { r = await Reservas.buscar(codigo, telefono); } catch (error) { return fallo(error); }
   if (!r) { $("encontrada").innerHTML = "<p>No encontramos ninguna reserva con ese código y ese teléfono.</p>"; return; }
-  $("encontrada").innerHTML = `<p>${enBonito(r.fecha)}, ${r.hora}, ${r.personas} personas. Estado: ${r.estado}.</p>
+  $("encontrada").innerHTML = `<p>${resumen(r)}. Estado: ${r.estado === "pendiente" ? `pendiente, te guardamos la mesa hasta las ${horaDe(r.vence)}` : r.estado}.</p>
+    ${r.estado === "pendiente" ? botonWhatsApp(r) : ""}
     ${r.cancelable ? `<button class="boton" id="cancelar">Cancelar esta reserva</button>` : ""}`;
   if (r.cancelable) $("cancelar").onclick = async () => {
     try { await Reservas.cancelar(codigo, telefono); } catch (error) { return fallo(error); }

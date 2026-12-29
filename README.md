@@ -32,10 +32,17 @@ Web de práctica de un restaurante inventado, con reservas y panel.
 
 La clave `publishable` puede estar en `config.js`. La `secret`, nunca.
 
+## Cómo se confirma una reserva
+
+1. El cliente pide mesa. La reserva queda **pendiente** y guarda el sitio 60 minutos (tabla `ajustes`, columna `espera`).
+2. Pulsa **Confirmar por WhatsApp** y envía el mensaje ya escrito.
+3. En el panel, **Confirmar y responder** marca la reserva y abre el chat con la respuesta escrita.
+
+Confirma solo si el mensaje viene del mismo teléfono que la reserva.
+
 ## Lo que falta
 
-- Confirmar el teléfono o el correo con un código: ahora se puede reservar con un número inventado.
-- Enviar un correo de confirmación.
+- Que las confirmaciones salgan solas. Ahora las envía una persona con un clic, porque la API de WhatsApp es de pago.
 
 ## Fotos
 

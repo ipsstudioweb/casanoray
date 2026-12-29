@@ -6,7 +6,7 @@
 // ============================================================
 
 let diaPanel = hoy();
-const estaFuera = r => r.estado === "cancelada" || r.estado === "no vino";
+const estaFuera = r => r.estado === "cancelada" || r.estado === "no vino" || caducada(r);
 
 // ---------- Entrar y salir ----------
 
@@ -34,7 +34,7 @@ $("entrar").addEventListener("submit", async e => {
 $("salir").addEventListener("click", async () => {
   await Sesion.salir();
   // Fuera los datos de los clientes también de la pantalla.
-  for (const id of ["p-lista", "p-ocupacion", "p-cifras", "p-mensaje"]) $(id).textContent = "";
+  for (const id of ["p-lista", "p-pendientes", "p-ocupacion", "p-cifras", "p-mensaje"]) $(id).textContent = "";
   abrirPanel();
 });
 
@@ -53,10 +53,18 @@ const sentadasEn = (reservas, minuto) => reservas
 async function pintarPanel() {
   if (!panelAbierto()) return;
   const dia = diaPanel;
-  let todas, cerradas;
-  try { [todas, cerradas] = await Promise.all([Reservas.delDia(dia), Reservas.bloqueosDe(dia)]); }
+  let todas, cerradas, pendientes;
+  try { [todas, cerradas, pendientes] = await Promise.all([Reservas.delDia(dia), Reservas.bloqueosDe(dia), Reservas.porConfirmar()]); }
   catch (error) { return decir(error.message); }
   if (dia !== diaPanel || !panelAbierto()) return; // han cambiado de día mientras tanto
+
+  // Por confirmar, de cualquier día. Las que caducaron hace más de un día ya no salen.
+  const recientes = pendientes.filter(r => Date.now() - new Date(r.vence) < 24 * 3600e3);
+  $("p-pendientes").innerHTML = recientes.length ? `<h2>Por confirmar (${recientes.length})</h2>
+    <p>Confirma solo si te ha escrito por WhatsApp desde el teléfono de la reserva.</p>${recientes.map(fichaPendiente).join("")}` : "";
+  document.title = recientes.length ? `(${recientes.length}) Casa Noray` : "Casa Noray";
+
+  todas = todas.filter(r => r.estado !== "pendiente" || !caducada(r));
   const activas = todas.filter(r => !estaFuera(r));
   const turnos = turnosDe(diaPanel);
 
@@ -88,8 +96,19 @@ async function pintarPanel() {
   if ([...$("n-hora").options].some(o => o.value === antes)) $("n-hora").value = antes;
 }
 
+function fichaPendiente(r) {
+  const plazo = caducada(r) ? "Se pasó el plazo: ya no guarda mesa, pero puedes confirmarla si queda sitio"
+    : `Guarda la mesa hasta las ${horaDe(r.vence)}`;
+  return `<article class="ficha"><time>${r.hora}</time><span class="quien">${seguro(r.nombre)}</span><span class="cuantos">${r.personas} pers.</span>
+    <small><b>${enBonito(r.fecha)}</b>. ${seguro(r.telefono)}, código <b>${r.codigo}</b></small>
+    <small>${plazo}.</small>${r.notas ? `<small><mark>${seguro(r.notas)}</mark></small>` : ""}
+    <div><button class="si" data-codigo="${r.codigo}" data-estado="confirmada">Confirmar y responder</button>
+    <button data-codigo="${r.codigo}" data-estado="cancelada">Rechazar</button></div></article>`;
+}
+
 function ficha(r) {
-  const botones = estaFuera(r) ? [["confirmada", "Recuperar"]]
+  const botones = r.estado === "pendiente" ? [["confirmada", "Confirmar"], ["cancelada", "Rechazar"]]
+    : estaFuera(r) ? [["confirmada", "Recuperar"]]
     : r.estado === "sentada" ? [["confirmada", "Aún no ha llegado"]]
     : [["sentada", "Ha llegado"], ["no vino", "No vino"], ["cancelada", "Cancelar"]];
   return `<article class="ficha ${estaFuera(r) ? "fuera" : ""} ${r.estado === "sentada" ? "sentada" : ""}">
@@ -102,8 +121,14 @@ function ficha(r) {
 
 // ---------- Botones ----------
 
-function decir(texto, deshacer) {
+function decir(texto, deshacer, whatsapp) {
   $("p-mensaje").textContent = texto;
+  if (whatsapp) {
+    const a = document.createElement("a");
+    a.href = whatsapp; a.target = "_blank"; a.rel = "noopener";
+    a.textContent = "Avisar por WhatsApp";
+    $("p-mensaje").append(a);
+  }
   if (!deshacer) return;
   const b = document.createElement("button");
   b.className = "enlace";
@@ -112,15 +137,30 @@ function decir(texto, deshacer) {
   $("p-mensaje").append(b);
 }
 
-$("p-lista").addEventListener("click", async e => {
+const respuesta = (r, estado) => estado === "confirmada"
+  ? `Hola, ${r.nombre}. Tu mesa en Casa Noray está confirmada: ${resumen(r)}. ¡Os esperamos!`
+  : `Hola, ${r.nombre}. Sentimos decirte que no podemos mantener tu mesa en Casa Noray: ${resumen(r)}. Si quieres, buscamos otra hora.`;
+
+async function pulsarEstado(e) {
   const { codigo, estado } = e.target.dataset;
   if (!codigo) return;
+  // Al confirmar abrimos ya la pestaña de WhatsApp: si esperásemos a la base de
+  // datos, el navegador la bloquearía por no venir directamente de un clic.
+  const confirmar = estado === "confirmada" && e.currentTarget.id === "p-pendientes";
+  const pestana = confirmar ? window.open("", "_blank") : null;
   try {
-    const r = (await Reservas.delDia(diaPanel)).find(r => r.codigo === codigo), antes = r.estado;
+    const r = [...await Reservas.porConfirmar(), ...await Reservas.delDia(diaPanel)].find(r => r.codigo === codigo);
+    if (!r) throw new Error("Esa reserva ha cambiado. Mira la lista otra vez.");
+    const antes = r.estado;
     await Reservas.cambiarEstado(codigo, estado);
-    decir(`${r.nombre}: ${estado}.`, () => Reservas.cambiarEstado(codigo, antes));
-  } catch (error) { decir(error.message); }
-});
+    const avisa = estado === "cancelada" || (antes === "pendiente" && estado === "confirmada");
+    const enlace = avisa ? enlaceWhatsApp(r.telefono, respuesta(r, estado)) : "";
+    if (pestana) { pestana.opener = null; pestana.location.href = enlace; }
+    decir(`${r.nombre}: ${estado}.`, () => Reservas.cambiarEstado(codigo, antes), enlace);
+  } catch (error) { pestana?.close(); decir(error.message); }
+}
+$("p-lista").addEventListener("click", pulsarEstado);
+$("p-pendientes").addEventListener("click", pulsarEstado);
 
 $("p-ocupacion").addEventListener("click", async e => {
   const { bloquear: h, cerrada } = e.target.dataset;

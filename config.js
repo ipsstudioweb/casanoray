@@ -17,6 +17,11 @@ const CONFIG = {
     clave: "sb_publishable_V-X6HijkmVC3nbr7mLRhnA_HYDI8k6N",
   },
 
+  // WhatsApp del restaurante, con prefijo y sin espacios: "34600111222".
+  // Vacío = WhatsApp pregunta a quién enviarlo (sirve para practicar).
+  // Este archivo es público: no pongas aquí tu número personal.
+  whatsapp: "",
+
   // OJO: estas normas están también en la base de datos (tablas "ajustes" y
   // "horario"), que es la que manda. Si cambias algo, cámbialo en los dos sitios.
 
