@@ -13,6 +13,7 @@ function mostrarVista() {
   const cambia = $("panel").hidden === esPanel;
   $("web").hidden = esPanel;
   $("panel").hidden = !esPanel;
+  if (esPanel && cambia) abrirPanel();
   if (!cambia) return;
   const destino = !esPanel && document.querySelector(location.hash || "#inicio");
   destino ? destino.scrollIntoView() : scrollTo(0, 0);
@@ -46,6 +47,7 @@ $("horario").tBodies[0].innerHTML = [1, 2, 3, 4, 5, 6, 0].map(d => `
 // ---------- Formulario de reserva ----------
 
 let horaElegida = "";
+let vuelta = 0; // para quedarnos solo con la última consulta si se pulsa muy rápido
 
 $("personas").innerHTML = Array.from({ length: CONFIG.grupoMaximo }, (_, i) =>
   `<option value="${i + 1}" ${i === 1 ? "selected" : ""}>${i + 1} ${i ? "personas" : "persona"}</option>`).join("");
@@ -64,7 +66,18 @@ function pintarDias() {
 
 async function pintarHoras() {
   const fecha = $("fecha").value, personas = Number($("personas").value);
-  const turnos = fecha ? await Reservas.horas(fecha, personas) : [];
+  const esta = ++vuelta;
+  let turnos = [];
+  try { if (fecha) turnos = await Reservas.horas(fecha, personas); }
+  catch (error) {
+    if (esta !== vuelta) return true;
+    horaElegida = "";
+    $("horas").innerHTML = `<p>${seguro(error.message)}</p>`;
+    $("enviar").disabled = true;
+    $("enviar").textContent = "Elige una hora";
+    return true; // no seguimos probando días si no hay conexión
+  }
+  if (esta !== vuelta) return true;
   // Si la hora elegida ya no vale (otro día, más gente...), la soltamos.
   if (!turnos.some(t => t.horas.some(h => h.hora === horaElegida && h.libre))) horaElegida = "";
   const alguna = turnos.some(t => t.horas.some(h => h.libre));
@@ -99,6 +112,9 @@ addEventListener("reservas", pintarHoras); // si cambia algo en el panel, se not
 
 $("formulario").addEventListener("submit", async e => {
   e.preventDefault(); // que el navegador no recargue la página
+  $("error").textContent = "";
+  $("enviar").disabled = true; // evita mandar dos veces la misma
+  $("enviar").textContent = "Reservando...";
   try {
     const r = await Reservas.crear({
       fecha: $("fecha").value, hora: horaElegida, personas: $("personas").value,
@@ -126,13 +142,15 @@ $("formulario").addEventListener("submit", async e => {
 
 $("buscar").addEventListener("submit", async e => {
   e.preventDefault();
-  const r = await Reservas.buscar($("b-codigo").value, $("b-telefono").value);
+  const codigo = $("b-codigo").value, telefono = $("b-telefono").value;
+  const fallo = error => { $("encontrada").innerHTML = `<p>${seguro(error.message)}</p>`; };
+  let r;
+  try { r = await Reservas.buscar(codigo, telefono); } catch (error) { return fallo(error); }
   if (!r) { $("encontrada").innerHTML = "<p>No encontramos ninguna reserva con ese código y ese teléfono.</p>"; return; }
-  const activa = r.estado === "confirmada" && !yaPaso(r.fecha, r.hora, 0);
   $("encontrada").innerHTML = `<p>${enBonito(r.fecha)}, ${r.hora}, ${r.personas} personas. Estado: ${r.estado}.</p>
-    ${activa ? `<button class="boton" id="cancelar">Cancelar esta reserva</button>` : ""}`;
-  if (activa) $("cancelar").onclick = async () => {
-    await Reservas.cambiarEstado(r.codigo, "cancelada");
+    ${r.cancelable ? `<button class="boton" id="cancelar">Cancelar esta reserva</button>` : ""}`;
+  if (r.cancelable) $("cancelar").onclick = async () => {
+    try { await Reservas.cancelar(codigo, telefono); } catch (error) { return fallo(error); }
     $("encontrada").innerHTML = "<p>Reserva cancelada. Gracias por avisar.</p>";
   };
 });

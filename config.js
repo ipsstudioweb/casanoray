@@ -9,6 +9,17 @@ const CONFIG = {
   // pon "noray". Vacío = no cuenta nada y el panel enseña un ejemplo.
   goatcounter: "ipsstudioweb",
 
+  // Base de datos (Supabase). Esta clave es la "publishable": puede estar a la
+  // vista porque solo permite lo que autoriza base-de-datos.sql.
+  // La "secret" NO se pone nunca aquí ni en ningún archivo de la web.
+  supabase: {
+    url: "https://egbnhmxpzkainjalmktb.supabase.co",
+    clave: "sb_publishable_V-X6HijkmVC3nbr7mLRhnA_HYDI8k6N",
+  },
+
+  // OJO: estas normas están también en la base de datos (tablas "ajustes" y
+  // "horario"), que es la que manda. Si cambias algo, cámbialo en los dos sitios.
+
   // Aforo: personas sentadas a la vez en todo el local.
   aforo: 30,
 

@@ -1,17 +1,62 @@
 // ============================================================
 //  PANEL: la parte que usa el restaurante.
-//  OJO: ahora mismo lo puede abrir cualquiera. No es un fallo
-//  mientras todo sea de mentira, pero nunca metas datos reales
-//  hasta que tenga usuario y contraseña (paso 4).
+//  Esconder el panel en la página no protege nada por sí solo:
+//  lo que protege los datos es que la base de datos solo se los
+//  da a quien ha entrado con contraseña y está en el equipo.
 // ============================================================
 
 let diaPanel = hoy();
 const estaFuera = r => r.estado === "cancelada" || r.estado === "no vino";
 
+// ---------- Entrar y salir ----------
+
+async function abrirPanel() {
+  let dentro = false;
+  try { dentro = await Sesion.esEquipo(); } catch (error) { $("e-error").textContent = error.message; }
+  $("entrar").hidden = dentro;
+  $("dentro").hidden = !dentro;
+  $("salir").hidden = !dentro;
+  if (dentro) { pintarPanel(); pintarVisitas(); }
+}
+
+$("entrar").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("e-error").textContent = "";
+  $("e-boton").disabled = true;
+  try {
+    await Sesion.entrar($("e-correo").value.trim(), $("e-clave").value);
+    $("entrar").reset();
+    await abrirPanel();
+  } catch (error) { $("e-error").textContent = error.message; }
+  $("e-boton").disabled = false;
+});
+
+$("salir").addEventListener("click", async () => {
+  await Sesion.salir();
+  // Fuera los datos de los clientes también de la pantalla.
+  for (const id of ["p-lista", "p-ocupacion", "p-cifras", "p-mensaje"]) $(id).textContent = "";
+  abrirPanel();
+});
+
+const panelAbierto = () => !$("panel").hidden && !$("dentro").hidden;
+
+// Mira si hay reservas nuevas cada 20 segundos mientras el panel está a la vista.
+setInterval(() => { if (panelAbierto() && !document.hidden) pintarPanel(); }, 20000);
+
 // ---------- Dibujar el día ----------
 
+// Personas sentadas en un momento del día.
+const sentadasEn = (reservas, minuto) => reservas
+  .filter(r => aMin(r.hora) <= minuto && minuto < aMin(r.hora) + CONFIG.duracion)
+  .reduce((total, r) => total + r.personas, 0);
+
 async function pintarPanel() {
-  const todas = await Reservas.delDia(diaPanel);
+  if (!panelAbierto()) return;
+  const dia = diaPanel;
+  let todas, cerradas;
+  try { [todas, cerradas] = await Promise.all([Reservas.delDia(dia), Reservas.bloqueosDe(dia)]); }
+  catch (error) { return decir(error.message); }
+  if (dia !== diaPanel || !panelAbierto()) return; // han cambiado de día mientras tanto
   const activas = todas.filter(r => !estaFuera(r));
   const turnos = turnosDe(diaPanel);
 
@@ -31,10 +76,10 @@ async function pintarPanel() {
 
   // Ocupación hora a hora
   $("p-ocupacion").innerHTML = turnos.map(t => `<h3>${CONFIG.turnos[t].nombre}</h3>` + horasDe(t).map(h => {
-    const n = sentadasEn(diaPanel, aMin(h)), cerrada = estaBloqueada(diaPanel, h);
+    const n = sentadasEn(activas, aMin(h)), cerrada = cerradas.includes(h);
     return `<div class="fila ${cerrada ? "cerrada" : ""}" style="--w:${Math.min(100, n / CONFIG.aforo * 100)}%">
       <span>${h}</span><i></i><span>${n}/${CONFIG.aforo}</span>
-      <button data-bloquear="${h}" aria-label="${cerrada ? "Abrir" : "Cerrar"} las ${h}">${cerrada ? "Abrir" : "Cerrar"}</button></div>`;
+      <button data-bloquear="${h}" data-cerrada="${cerrada ? 1 : ""}" aria-label="${cerrada ? "Abrir" : "Cerrar"} las ${h}">${cerrada ? "Abrir" : "Cerrar"}</button></div>`;
   }).join("")).join("");
 
   // Horas del formulario de teléfono, sin perder la que estaba elegida
@@ -70,18 +115,18 @@ function decir(texto, deshacer) {
 $("p-lista").addEventListener("click", async e => {
   const { codigo, estado } = e.target.dataset;
   if (!codigo) return;
-  const r = (await Reservas.delDia(diaPanel)).find(r => r.codigo === codigo), antes = r.estado;
   try {
+    const r = (await Reservas.delDia(diaPanel)).find(r => r.codigo === codigo), antes = r.estado;
     await Reservas.cambiarEstado(codigo, estado);
     decir(`${r.nombre}: ${estado}.`, () => Reservas.cambiarEstado(codigo, antes));
   } catch (error) { decir(error.message); }
 });
 
 $("p-ocupacion").addEventListener("click", async e => {
-  const h = e.target.dataset.bloquear;
+  const { bloquear: h, cerrada } = e.target.dataset;
   if (!h) return;
-  await Reservas.alternarBloqueo(diaPanel, h);
-  $("p-ocupacion").querySelector(`[data-bloquear="${h}"]`).focus();
+  try { await (cerrada ? Reservas.abrirHora(diaPanel, h) : Reservas.cerrarHora(diaPanel, h)); }
+  catch (error) { decir(error.message); }
 });
 
 $("p-nueva").addEventListener("submit", async e => {
@@ -102,14 +147,6 @@ $("p-antes").onclick = () => irAlDia(sumarDias(diaPanel, -1));
 $("p-despues").onclick = () => irAlDia(sumarDias(diaPanel, 1));
 $("p-fecha").onchange = e => irAlDia(e.target.value);
 $("p-buscar").oninput = pintarPanel;
-$("p-reiniciar").onclick = async e => {
-  // Dos toques para evitar borrados sin querer.
-  if (!e.target.dataset.seguro) { e.target.dataset.seguro = 1; e.target.textContent = "Pulsa otra vez para borrarlo todo"; return; }
-  delete e.target.dataset.seguro;
-  e.target.textContent = "Borrar todo y volver a los datos de ejemplo";
-  await Reservas.reiniciar();
-  decir("Datos de ejemplo restaurados.");
-};
 addEventListener("reservas", pintarPanel);
 
 // ---------- Visitas por mes ----------
@@ -154,6 +191,4 @@ async function pintarVisitas() {
 
 // ---------- Arranque ----------
 
-pintarPanel();
-pintarVisitas();
 mostrarVista();

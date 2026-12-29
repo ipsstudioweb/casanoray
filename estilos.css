@@ -129,7 +129,10 @@ footer .nota { color: #e9bfce; }
 .barra { display: flex; justify-content: space-between; align-items: center; padding: 12px var(--lado); background: var(--granate); color: #fff; }
 .tablero { max-width: 1240px; margin: auto; padding: 20px var(--lado) 60px; }
 .tablero h2 { font-size: 28px; margin-bottom: 12px; }
-.aviso { max-width: none; margin: 0 0 20px; padding: 10px 14px; border-radius: 10px; background: var(--rosa); font-size: 15px; }
+.barra span { display: flex; gap: 8px; }
+.barra .boton { padding: 0 16px; }
+#entrar { display: grid; gap: 16px; max-width: 420px; margin: clamp(24px, 8vh, 90px) auto; padding: 0 16px; }
+#entrar h1 { font-size: 36px; }
 .dia { display: flex; align-items: center; gap: 14px; }
 .dia h1 { font-size: clamp(28px, 5vw, 44px); }
 .dia h1::first-letter { text-transform: uppercase; }

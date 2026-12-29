@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Casa Noray</title>
-<meta name="claude:search" content="Web de práctica de un restaurante inventado junto al puerto, con carta, fotos, horario y contacto. Se reserva mesa eligiendo personas, día y hora, y un panel para el restaurante muestra las reservas, la ocupación y las visitas de cada mes. Fotos nocturnas, granate y amarillo lima.">
+<meta name="claude:search" content="Web de práctica de un restaurante inventado junto al puerto, con carta, fotos, horario y contacto. Se reserva mesa eligiendo personas, día y hora, y un panel con contraseña para el restaurante muestra las reservas, la ocupación y las visitas de cada mes. Fotos nocturnas, granate y amarillo lima.">
 <meta name="description" content="Casa Noray, restaurante inventado junto al puerto. Mira la carta y reserva mesa sin llamar.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;600;700&display=swap">
@@ -132,7 +132,7 @@
       <p><a href="#carta">Carta</a><a href="#reservar">Reservas</a><a href="#local">El local</a><a href="#contacto">Contacto</a></p>
       <p><a href="#panel">Acceso del restaurante</a></p>
     </div>
-    <details><summary>Privacidad (texto de ejemplo)</summary><p>Tu nombre, teléfono y notas se usan solo para gestionar la reserva. En esta versión se quedan guardados en tu navegador y no se envían a nadie. Una web real necesita aquí quién es el responsable, cuánto tiempo guarda los datos y cómo pedir que se borren.</p></details>
+    <details><summary>Privacidad (texto de ejemplo)</summary><p>Tu nombre, teléfono y notas se usan solo para gestionar la reserva. Se guardan en una base de datos de Supabase y solo los ve el equipo del restaurante. Esto es una práctica, así que usa datos inventados. Una web real necesita aquí quién es el responsable, cuánto tiempo guarda los datos y cómo pedir que se borren.</p></details>
     <p class="nota">Restaurante inventado. El nombre, los precios, la dirección y el teléfono son de ejemplo.</p>
   </footer>
 </div>
@@ -141,11 +141,19 @@
 <div id="panel" hidden>
   <header class="barra">
     <a class="marca" href="#inicio">Casa Noray</a>
-    <a class="boton claro" href="#inicio">Volver a la web</a>
+    <span><button class="boton" id="salir" hidden>Salir</button>
+    <a class="boton claro" href="#inicio">Volver a la web</a></span>
   </header>
 
-  <main class="tablero">
-    <p class="aviso">Versión de práctica: el panel está abierto y las reservas son de ejemplo. La contraseña llega con la base de datos.</p>
+  <form id="entrar" hidden>
+    <h1>Panel del restaurante</h1>
+    <label>Correo <input id="e-correo" type="email" required autocomplete="username"></label>
+    <label>Contraseña <input id="e-clave" type="password" required autocomplete="current-password"></label>
+    <p class="error" id="e-error" role="alert"></p>
+    <button class="boton grande" id="e-boton">Entrar</button>
+  </form>
+
+  <main class="tablero" id="dentro" hidden>
 
     <div class="dia">
       <button id="p-antes" aria-label="Día anterior">←</button>
@@ -186,12 +194,11 @@
       <div id="v-barras"></div>
       <p class="nota" id="v-nota"></p>
     </section>
-
-    <button class="enlace" id="p-reiniciar">Borrar todo y volver a los datos de ejemplo</button>
   </main>
 </div>
 
 <!-- El orden importa: cada archivo usa cosas del anterior. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="reservas.js"></script>
 <script src="web.js"></script>

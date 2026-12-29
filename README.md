@@ -7,7 +7,8 @@ Web de práctica de un restaurante inventado, con reservas y panel.
 | `config.js` | Horario, aforo, carta y código del contador de visitas. **Empieza por aquí.** |
 | `index.html` | El contenido de la web y del panel |
 | `estilos.css` | Colores, letras y diseño |
-| `reservas.js` | Guarda las reservas y calcula si hay sitio |
+| `base-de-datos.sql` | Las tablas, las normas y los permisos. Se pega en Supabase, en SQL Editor |
+| `reservas.js` | Habla con la base de datos |
 | `web.js` | El formulario que usa el cliente |
 | `panel.js` | El panel del restaurante (`#panel`) y las visitas por mes |
 
@@ -23,10 +24,18 @@ Web de práctica de un restaurante inventado, con reservas y panel.
 2. Escríbelo en `config.js`, en `goatcounter: ""`.
 3. En los ajustes de GoatCounter, activa **Allow adding visitor counts on your website** para que el panel pueda leer las visitas. Las cifras pueden tardar hasta 4 horas en actualizarse.
 
+## Base de datos
+
+1. En Supabase, **Authentication > Users > Add user**: tu correo y una contraseña, con **Auto Confirm User** marcado.
+2. **SQL Editor**: pega `base-de-datos.sql` entero y pulsa **Run**. Al final sale tu correo.
+3. En **Authentication**, desactiva que se puedan registrar usuarios nuevos.
+
+La clave `publishable` puede estar en `config.js`. La `secret`, nunca.
+
 ## Lo que falta
 
-- Las reservas se guardan solo en el navegador de quien reserva. Falta conectarlas a una base de datos (Supabase).
-- El panel no tiene contraseña. No metas datos reales hasta que la tenga.
+- Confirmar el teléfono o el correo con un código: ahora se puede reservar con un número inventado.
+- Enviar un correo de confirmación.
 
 ## Fotos
 
