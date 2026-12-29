@@ -22,6 +22,8 @@ create table if not exists public.ajustes (
   dias_maximo  int not null default 60,
   antelacion   int not null default 60    -- minutos
 );
+-- Minutos que se guarda la mesa mientras el restaurante no confirma.
+alter table public.ajustes add column if not exists espera int not null default 60;
 insert into public.ajustes (id) values (1) on conflict do nothing;
 
 -- Horario. dia: 0 = domingo, 1 = lunes... 6 = sábado. Si un día no sale, está cerrado.
@@ -50,6 +52,12 @@ create table if not exists public.reservas (
   origen   text not null default 'web' check (origen in ('web', 'teléfono')),
   creada   timestamptz not null default now()
 );
+-- Una reserva de la web nace "pendiente" y ocupa sitio solo hasta "vence".
+-- Si nadie la confirma a tiempo, deja de ocupar ella sola: no hay que borrarla.
+alter table public.reservas add column if not exists vence timestamptz;
+alter table public.reservas drop constraint if exists reservas_estado_check;
+alter table public.reservas add constraint reservas_estado_check
+  check (estado in ('pendiente', 'confirmada', 'sentada', 'no vino', 'cancelada'));
 create index if not exists reservas_fecha on public.reservas (fecha);
 
 -- Horas que el restaurante cierra a mano.
@@ -82,6 +90,12 @@ language sql immutable set search_path = '' as $$
   select (extract(hour from h) * 60 + extract(minute from h))::int;
 $$;
 
+-- ¿Esta reserva está ocupando sitio?
+create or replace function public.ocupa(p_estado text, p_vence timestamptz) returns boolean
+language sql stable set search_path = '' as $$
+  select p_estado in ('confirmada', 'sentada') or (p_estado = 'pendiente' and p_vence > now());
+$$;
+
 -- Sitios libres durante toda la estancia de alguien que llega a esa hora.
 create or replace function public.libres(p_fecha date, p_hora time) returns int
 language sql stable security definer set search_path = '' as $$
@@ -90,7 +104,7 @@ language sql stable security definer set search_path = '' as $$
   cross join lateral generate_series(public.minutos(p_hora), public.minutos(p_hora) + a.duracion - 1, a.cada) m
   cross join lateral (
     select coalesce(sum(r.personas), 0) as n from public.reservas r
-    where r.fecha = p_fecha and r.estado not in ('cancelada', 'no vino')
+    where r.fecha = p_fecha and public.ocupa(r.estado, r.vence)
       and public.minutos(r.hora) <= m and m < public.minutos(r.hora) + a.duracion
   ) ocupado
   group by a.aforo;
@@ -136,6 +150,7 @@ declare
   letras constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   azar bytea;
   nuevo text;
+  v_vence timestamptz;
 begin
   if p_panel and not public.es_equipo() then raise exception 'Entra en el panel para hacer eso.'; end if;
   select * into a from public.ajustes;
@@ -154,7 +169,7 @@ begin
   if not p_panel then
     if p_personas > a.grupo_maximo then raise exception 'Para grupos grandes, llámanos.'; end if;
     if not public.a_tiempo(p_fecha, p_hora) then raise exception 'Esa hora ya no se puede reservar por la web. Elige otra.'; end if;
-    if exists (select 1 from public.reservas r where r.fecha = p_fecha and r.estado <> 'cancelada'
+    if exists (select 1 from public.reservas r where r.fecha = p_fecha and (r.estado = 'no vino' or public.ocupa(r.estado, r.vence))
                and public.solo_cifras(r.telefono) = tel) then
       raise exception 'Ya hay una reserva con ese teléfono para ese día. Cancélala antes de hacer otra, o llámanos.'; end if;
   end if;
@@ -168,20 +183,25 @@ begin
     exit when not exists (select 1 from public.reservas where codigo = nuevo);
   end loop;
 
-  insert into public.reservas (codigo, fecha, hora, personas, nombre, telefono, notas, origen)
+  -- Las del teléfono ya las ha atendido alguien, así que entran confirmadas.
+  if not p_panel then v_vence := now() + make_interval(mins => a.espera); end if;
+
+  insert into public.reservas (codigo, fecha, hora, personas, nombre, telefono, notas, origen, estado, vence)
   values (nuevo, p_fecha, p_hora, p_personas, trim(p_nombre), trim(p_telefono), trim(coalesce(p_notas, '')),
-          case when p_panel then 'teléfono' else 'web' end);
+          case when p_panel then 'teléfono' else 'web' end,
+          case when p_panel then 'confirmada' else 'pendiente' end, v_vence);
 
   return json_build_object('codigo', nuevo, 'fecha', p_fecha, 'hora', to_char(p_hora, 'HH24:MI'),
-                           'personas', p_personas, 'nombre', trim(p_nombre));
+                           'personas', p_personas, 'nombre', trim(p_nombre), 'vence', v_vence);
 end $$;
 
 -- Hacen falta el código Y el teléfono.
 create or replace function public.buscar_reserva(p_codigo text, p_telefono text) returns json
 language sql stable security definer set search_path = '' as $$
   select json_build_object('codigo', codigo, 'fecha', fecha, 'hora', to_char(hora, 'HH24:MI'),
-    'personas', personas, 'estado', estado,
-    'cancelable', estado = 'confirmada' and (fecha + hora) > (now() at time zone 'Europe/Madrid'))
+    'personas', personas, 'nombre', nombre, 'vence', vence,
+    'estado', case when estado = 'pendiente' and not public.ocupa(estado, vence) then 'caducada' else estado end,
+    'cancelable', estado in ('pendiente', 'confirmada') and (fecha + hora) > (now() at time zone 'Europe/Madrid'))
   from public.reservas
   where codigo = upper(trim(p_codigo)) and public.solo_cifras(telefono) = public.solo_cifras(p_telefono);
 $$;
@@ -191,7 +211,7 @@ language plpgsql security definer set search_path = '' as $$
 begin
   update public.reservas set estado = 'cancelada'
   where codigo = upper(trim(p_codigo)) and public.solo_cifras(telefono) = public.solo_cifras(p_telefono)
-    and estado = 'confirmada' and (fecha + hora) > (now() at time zone 'Europe/Madrid');
+    and estado in ('pendiente', 'confirmada') and (fecha + hora) > (now() at time zone 'Europe/Madrid');
   if not found then raise exception 'Esa reserva ya no se puede cancelar.'; end if;
 end $$;
 
@@ -206,9 +226,10 @@ begin
   if not found then raise exception 'No encontramos esa reserva.'; end if;
   perform pg_advisory_xact_lock(7001, r.fecha - date '2000-01-01');
   select * into r from public.reservas where codigo = p_codigo;
-  if r.estado in ('cancelada', 'no vino') and p_estado not in ('cancelada', 'no vino')
+  -- Si no estaba ocupando sitio y ahora va a ocuparlo, tiene que caber.
+  if not public.ocupa(r.estado, r.vence) and public.ocupa(p_estado, r.vence)
      and public.libres(r.fecha, r.hora) < r.personas then
-    raise exception 'Ya no queda sitio para recuperar esa reserva.'; end if;
+    raise exception 'Ya no queda sitio para esa reserva.'; end if;
   update public.reservas set estado = p_estado where codigo = p_codigo;
 end $$;
 
@@ -231,7 +252,7 @@ create policy "El equipo cierra horas" on public.bloqueos for all to authenticat
   using ((select public.es_equipo())) with check ((select public.es_equipo()));
 
 revoke execute on function
-  public.es_equipo(), public.solo_cifras(text), public.minutos(time), public.libres(date, time),
+  public.es_equipo(), public.solo_cifras(text), public.minutos(time), public.ocupa(text, timestamptz), public.libres(date, time),
   public.horas_de(date), public.a_tiempo(date, time), public.disponibilidad(date, int),
   public.reservar(date, time, int, text, text, text, boolean), public.buscar_reserva(text, text),
   public.cancelar_reserva(text, text), public.cambiar_estado(text, text)
